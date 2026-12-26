@@ -1,0 +1,38 @@
+# Python environments
+.venv/
+venv/
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Coverage artifacts
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+
+# IDE and operating system files
+.vscode/
+.idea/
+.DS_Store
+
+# Local-only artifacts
+*.log
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Build and packaging artifacts
+build/
+dist/
+*.egg-info/
+
+# Tool caches and temporary files
+.tox/
+.mypy_cache/
+.ruff_cache/
+*.tmp

@@ -1,0 +1,1 @@
+"""Ineffective candidate test fixtures."""

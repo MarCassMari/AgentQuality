@@ -1,0 +1,1 @@
+"""Effective candidate test fixtures."""
