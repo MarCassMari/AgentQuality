@@ -14,13 +14,13 @@ AI-generated tests may pass while missing critical negative scenarios, exact bal
 
 ## Current Architecture
 
-The implemented Phase 1 structure is:
+The current structure is:
 
 - `benchmark/`: fictional withdrawal service and explicit requirements.
 - `tests/`: trusted reference tests maintained independently from candidates.
 - `candidates/good/`: meaningful manually authored candidate tests.
 - `candidates/bad/`: controlled weak candidate tests that demonstrate false confidence.
-- `agent_quality/`: reserved core framework package for future evaluation components.
+- `agent_quality/`: domain-independent result contracts for future evaluation components.
 - `docs/`: continuous engineering learning documentation.
 
 Phase 1 does not implement mutation testing, LLM evaluation, secure sandbox execution, reports, or quality gates.
@@ -37,6 +37,33 @@ Phase 1 does not implement mutation testing, LLM evaluation, secure sandbox exec
 - MIT open-source license.
 - Dependency compatibility and vulnerability audit support.
 - Reference benchmark line and branch coverage collection.
+- Validated evaluation-result models with JSON serialization.
+
+## Evaluation Result Contract
+
+`agent_quality.results` defines `EvaluationResult`, `ExecutionStatus`,
+`EvaluationStatus`, `Metric`, and `Finding`. An evaluation records identifiers,
+benchmark and evaluator versions, separate execution and final evaluation states,
+optional duration in seconds, measurements, and findings with supporting evidence.
+
+The final evaluation state is not derived from whether a test execution passed:
+a passing candidate can still be inconclusive. An unavailable duration or metric
+value is represented by `null`; an empty metrics list means no measurements were
+recorded. Metric names, units, definitions, and interpretations must be agreed
+upon by the producer and consumer; the contract does not calculate them.
+
+The Pydantic models reject unknown fields, blank identifiers, invalid statuses,
+negative or non-finite durations, and non-finite metric values. Models validate
+field assignment, but changes inside mutable lists are not automatically
+validated. Validate external input at the boundary. The contract is not an
+execution sandbox or a policy engine, and it does not yet enforce relationships
+between execution status, final evaluation status, or future quality gates.
+
+Run the independent contract tests with:
+
+```bash
+.venv/bin/python -m pytest tests/test_results.py
+```
 
 ## Remediation Validation Summary
 
@@ -132,7 +159,7 @@ python3 -m venv /tmp/agentquality-pip-audit
 
 ## Development Roadmap
 
-1. Implement a deterministic Pytest runner and structured execution results.
+1. Implement a deterministic Pytest runner that produces structured execution results.
 2. Implement assertion analysis and business requirement coverage.
 3. Introduce controlled mutations and mutation scoring.
 4. Add quality gates and machine-readable reports.

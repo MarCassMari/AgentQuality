@@ -16,6 +16,7 @@ validated engineering knowledge.
 | LEARN-001 | Project architecture | SOFTWARE_ARCHITECTURE | PROPOSED |
 | LEARN-002 | Phase 1 foundation and benchmark | PYTHON_ENGINEERING, TEST_AUTOMATION, BUSINESS_REQUIREMENTS | VALIDATED |
 | LEARN-003 | Pre-release remediation and release gate | SECURITY, TEST_AUTOMATION, PYTHON_ENGINEERING | VALIDATED |
+| LEARN-004 | Evaluation result contract | SOFTWARE_ARCHITECTURE, PYTHON_ENGINEERING, DETERMINISTIC_EVALUATION | VALIDATED |
 
 ## LEARN-001 — Project Architecture
 
@@ -290,3 +291,115 @@ VALIDATED
 ### Interview Application
 
 How would you remediate a pre-release audit while preserving independent validation evidence, avoiding hidden dependency upgrades, and keeping domain-specific benchmarks separate from a provider-agnostic evaluation framework?
+
+## LEARN-004 — Evaluation Result Contract
+
+### Date
+
+2026-12-28
+
+### Context
+
+The foundation provides a benchmark and separate trusted and candidate tests,
+but no shared format for an evaluator to exchange its observations. LEARN-001
+recommends independence between test generation and evaluation; LEARN-002 shows
+that a passing test does not establish test quality.
+
+### Objective
+
+Introduce a small, domain-independent, validated result contract before building
+the runner or any evaluator. Preserve missing data instead of inventing metrics.
+
+### Technical Concepts
+
+- **Data contract:** an explicit schema defines the fields and accepted values
+   exchanged by components. Use it at component boundaries to detect malformed
+   data; it does not establish that the submitted claims are true.
+- **Execution versus evaluation:** execution reports what happened while
+   running a suite; evaluation expresses a separate decision. A passing run can
+   be inconclusive when effectiveness evidence is missing.
+- **Unavailable versus zero:** a `null` metric value means unavailable, while
+   zero is an actual measurement. An empty metric collection means no metrics
+   were recorded; neither should be interpreted as a zero score.
+- **Pydantic validation and JSON:** the already-installed Pydantic library
+   validates typed inputs, rejects unknown fields, and supports JSON round trips.
+   Assignment validation applies to field replacement, not mutation within lists.
+   JSON serialization is useful for data exchange but is not yet a report engine.
+- **Evidence:** findings include a summary and supporting evidence supplied by a
+   producer. A schema can preserve that evidence but cannot independently verify
+   it or protect against misleading producer claims.
+
+### Implementation
+
+`agent_quality/results.py` defines separate execution and evaluation status
+enums and models for metrics, findings, and evaluation results. The result
+includes evaluation and candidate identifiers, benchmark and evaluator versions,
+optional duration, metrics, and findings. Durations must be finite and
+non-negative; metric values must be finite or explicitly unavailable. Identifiers
+and descriptive text must not be blank. `tests/test_results.py` tests the
+contract independently of the benchmark.
+
+### Alternatives Considered
+
+Unvalidated dictionaries are flexible but make missing fields and invalid data
+easier to overlook. Standard-library dataclasses would require additional
+validation and JSON handling. Pydantic was already a project dependency and fits
+this boundary without adding another dependency. Automatic quality-gate
+decisions were deferred because their evidence and policy are not implemented.
+
+### Problems Encountered
+
+No implementation or test failures occurred during this feature's validation.
+
+### Resolution
+
+The contract separates observation from decision and uses explicit nulls for
+unavailable measurements. It does not derive acceptance from execution results.
+
+### Validation Evidence
+
+- `.venv/bin/python -m pytest tests/test_results.py --cov=agent_quality.results --cov-branch --cov-report=term-missing`: 31 passed; 37 statements, none missed; no executable branches reported.
+- `.venv/bin/python -m pytest tests`: 58 passed, including 27 benchmark tests.
+- `.venv/bin/python -m pytest candidates/good`: 7 passed.
+- `.venv/bin/python -m pytest candidates/bad`: 2 passed.
+- `.venv/bin/python -m pip check`: no broken requirements found.
+
+### Lessons Learned
+
+A schema makes exchange assumptions explicit, but successful validation or
+complete statement coverage does not prove that evidence is accurate or that a
+candidate detects defects. Meaningful metrics require documented definitions,
+units, calculation methods, and independent evidence from future producers.
+
+### Future Application
+
+A trusted-fixture runner can produce execution observations using this contract.
+Later components can add quality-gate evidence and documented metric definitions.
+
+### Limitations and Open Questions
+
+- The model does not run tests, compute metrics, generate reports, or apply gates.
+- The relationship between execution and evaluation statuses is not enforced.
+- List contents can be mutated after validation; validate untrusted data at the
+   boundary and do not treat the model as a security control.
+- There is no sandbox for AI-generated tests. Do not execute them on the host.
+- How should schema versions and backward compatibility be managed?
+- How should individual quality-gate results and evidence provenance be modeled?
+
+### Knowledge Status
+
+VALIDATED
+
+### Study Questions
+
+1. Why should execution status and evaluation status be separate?
+2. How is an unavailable metric different from a measured value of zero?
+3. What guarantees does schema validation provide, and what can it not verify?
+4. Why is testing JSON round trips useful for component interoperability?
+5. Why does 100% statement coverage not establish evaluation effectiveness?
+
+### Interview Application
+
+How would you design a versionable evaluation-result contract that preserves
+missing evidence without allowing a passing test run to imply test quality?
+This reflects software architecture and AI Quality Engineering responsibilities.
