@@ -17,6 +17,7 @@ validated engineering knowledge.
 | LEARN-002 | Phase 1 foundation and benchmark | PYTHON_ENGINEERING, TEST_AUTOMATION, BUSINESS_REQUIREMENTS | VALIDATED |
 | LEARN-003 | Pre-release remediation and release gate | SECURITY, TEST_AUTOMATION, PYTHON_ENGINEERING | VALIDATED |
 | LEARN-004 | Evaluation result contract | SOFTWARE_ARCHITECTURE, PYTHON_ENGINEERING, DETERMINISTIC_EVALUATION | VALIDATED |
+| LEARN-005 | Controlled Pytest runner | DETERMINISTIC_EVALUATION, PYTHON_ENGINEERING, SECURITY | VALIDATED |
 
 ## LEARN-001 — Project Architecture
 
@@ -403,3 +404,84 @@ VALIDATED
 How would you design a versionable evaluation-result contract that preserves
 missing evidence without allowing a passing test run to imply test quality?
 This reflects software architecture and AI Quality Engineering responsibilities.
+
+## LEARN-005 — Controlled Pytest Runner
+
+### Date
+
+2026-12-31
+
+### Context
+
+After merging the evaluation-result contract, the project could represent results but could not yet execute suites or collect an observed execution state. The roadmap next required a deterministic Pytest runner.
+
+### Objective
+
+Implement the smallest runner that executes approved Pytest suites, records execution outcomes, measures elapsed time, captures JUnit metrics, and returns the existing domain-independent result contract.
+
+### Technical Concepts
+
+- **Subprocess execution:** the runner invokes the selected Python interpreter with `subprocess.run` and `sys.executable`, avoiding shell interpretation.
+- **Allowlist boundary:** suite paths must remain under `tests/`, `candidates/good/`, or `candidates/bad/`. This reduces accidental arbitrary-file execution but is not isolation.
+- **Timeout:** process execution is bounded so a hanging suite produces `TIMED_OUT` and `ERROR` instead of an invalid pass.
+- **JUnit XML:** Pytest can emit machine-readable test counts and durations. Malformed or missing JUnit data produces no fabricated metrics.
+- **Execution versus evaluation:** process status is separate from quality; even completed runs remain `INCONCLUSIVE` unless later evaluators add stronger evidence.
+
+### Implementation
+
+`agent_quality/runners/pytest_runner.py` provides `PytestRunner.run_suite`. It validates suite location and existence, creates temporary JUnit output, executes Pytest without shell mode, maps exit codes, parses available metrics, and applies a 300-second default timeout.
+
+`tests/test_pytest_runner.py` covers successful suites, effective and ineffective candidates, outside paths, missing paths, process errors, failures, timeout, no collected tests, and malformed JUnit XML.
+
+### Alternatives Considered
+
+Running arbitrary paths was rejected because it increases the risk of executing unintended code. An in-process Pytest call was rejected for this stage because subprocess isolation and exit-code handling better reflect an external test runner. Docker and OS-level sandboxing were deferred because they add substantial infrastructure not required for the MVP.
+
+### Problems Encountered
+
+Initial runner coverage identified untested branches for exit code 5 and malformed JUnit XML. Tests were added to exercise these defensive paths; no assertions or expected behavior were weakened.
+
+### Resolution
+
+The runner now maps no-tests exit code 5 to `SKIPPED`, malformed JUnit XML to no metrics, and timeout to `TIMED_OUT` with `ERROR`. Missing JUnit data remains unavailable rather than becoming zero.
+
+### Validation Evidence
+
+- Runner and result contract coverage: 10 runner tests passed; 99 statements and 18 branches, 100% coverage.
+- Complete trusted suite: 66 tests passed.
+- Effective candidate suite: 7 tests passed.
+- Ineffective candidate suite: 2 tests passed.
+- `.venv/bin/python -m pip check`: no broken requirements found.
+
+### Lessons Learned
+
+A runner should distinguish process failure, no collected tests, timeout, and test failures. Its allowlist is a small safety boundary, not a security sandbox. Metrics only mean what the JUnit report proves; unavailable evidence must remain explicit.
+
+### Future Application
+
+The runner can feed execution results to assertion analysis and requirement evaluation. Secure execution isolation must precede support for untrusted AI-generated candidates.
+
+### Limitations and Open Questions
+
+- The runner allows manually maintained candidate paths but does not restrict filesystem or network access.
+- There is no CPU, memory, or process isolation.
+- Captured output is limited to exit status and JUnit metrics.
+- The runner does not analyze assertion quality or business requirement coverage.
+- How should candidate suite identifiers and benchmark versions be standardized?
+- How should runner processes be isolated on Windows and Linux?
+
+### Knowledge Status
+
+VALIDATED
+
+### Study Questions
+
+1. Why should subprocess execution avoid a shell for the runner?
+2. How does an allowlist differ from a sandbox?
+3. Why should a passing execution remain inconclusive for test effectiveness?
+4. What information can JUnit XML reliably provide?
+5. Why should unavailable metrics remain unavailable instead of becoming zero?
+
+### Interview Application
+
+How would you implement a deterministic test runner that preserves execution evidence, applies a timeout, rejects unexpected suite locations, and clearly distinguishes infrastructure safety limitations from test-quality conclusions?

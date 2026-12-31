@@ -38,6 +38,7 @@ Phase 1 does not implement mutation testing, LLM evaluation, secure sandbox exec
 - Dependency compatibility and vulnerability audit support.
 - Reference benchmark line and branch coverage collection.
 - Validated evaluation-result models with JSON serialization.
+- Controlled Pytest runner for allowlisted trusted and manual candidate suites.
 
 ## Evaluation Result Contract
 
@@ -63,6 +64,35 @@ Run the independent contract tests with:
 
 ```bash
 .venv/bin/python -m pytest tests/test_results.py
+```
+
+## Deterministic Pytest Runner
+
+`agent_quality.runners.pytest_runner.PytestRunner` executes a suite with the
+configured Python interpreter and a timeout. It accepts only suite files under:
+
+- `tests/`
+- `candidates/good/`
+- `candidates/bad/`
+
+This allowlist prevents a caller from naming arbitrary Python files as suites.
+It is a development boundary, not a security sandbox. The runner does not execute
+network-isolated, filesystem-restricted, or resource-limited AI-generated code.
+Do not point this runner at untrusted generated tests until the secure execution
+phase is implemented.
+
+The runner captures JUnit XML metrics and returns an `EvaluationResult`:
+
+- `PASSED`, `FAILED`, `SKIPPED`, `TIMED_OUT`, or `ERROR` describes execution.
+- `INCONCLUSIVE` is used for completed runs because execution does not establish
+  test effectiveness.
+- `ERROR` is used for process errors and timeouts.
+- Missing JUnit data does not create invented metric values.
+
+Run the runner tests with:
+
+```bash
+.venv/bin/python -m pytest tests/test_pytest_runner.py
 ```
 
 ## Remediation Validation Summary
@@ -129,6 +159,7 @@ Run candidate suites separately because they are independent evaluation fixtures
 - No isolated execution sandbox is implemented yet.
 - Weak candidates must not be executed outside the future trust-and-safety controls.
 - LLM providers and databases are intentionally excluded from Phase 1.
+- The Pytest runner is implemented only for allowlisted trusted and manually authored suites; it is not a secure sandbox.
 
 ## Security and Scope
 
@@ -159,7 +190,7 @@ python3 -m venv /tmp/agentquality-pip-audit
 
 ## Development Roadmap
 
-1. Implement a deterministic Pytest runner that produces structured execution results.
+1. ~~Implement a deterministic Pytest runner that produces structured execution results.~~ Implemented.
 2. Implement assertion analysis and business requirement coverage.
 3. Introduce controlled mutations and mutation scoring.
 4. Add quality gates and machine-readable reports.
